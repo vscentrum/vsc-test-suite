@@ -116,25 +116,6 @@ tools = {
         'options': '2>&1',
         'minver': '8.2.7', 
     },
-    'bazaar':
-    {
-        'exe': 'bzr',
-        'minver': '2.5.1',
-        'modname': 'Bazaar',
-    },
-    'mercurial':
-    {
-        'exe': 'hg',
-        'minver': '5.8',
-        'modname': 'Mercurial',
-    },
-    'Python2':
-    {
-        'exe': 'python2',
-        'options': '2>&1',
-        'minver': '2.7.18',
-        'modname': 'Python/2.7.18-GCCcore-10.2.0',
-    },
     'Samba Client':
     {
         'exe': 'smbclient',
@@ -145,26 +126,26 @@ tools = {
     'EasyBuild_module':
     {
         'exe': 'eb',
-        'minver': '4.4.0',
+        'minver': '5.3.0',
         'modname': 'EasyBuild',
-        'avail_on': ['*:local']
+        're': r'This is EasyBuild (\d+(?:\.\d+)*)',
     },
     'EasyBuild_not_on_image':
     {
         'exe': 'eb',
-        'negate': True
+        'negate': True,
     },
     'ReFrame':
     {
         'exe': 'reframe',
-        'minver': '3.10.1',
+        'minver': '4.8.2',
         'modname': 'ReFrame',
     },
     'Singularity_image_only':
     {
         'exe': 'singularity',
         'modname': 'Singularity',
-        'not_as_module': True,
+        'not_as_module': False,
         'avail_on': ['*:local']
     },
     'Davix':
