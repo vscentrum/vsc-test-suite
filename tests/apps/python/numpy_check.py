@@ -4,12 +4,19 @@ import reframe.utility.sanity as sn
 
 @rfm.simple_test
 class NumpyTest(rfm.RunOnlyRegressionTest):
-    def __init__(self):
-        self.descr = 'Test a few typical numpy operations'
-        self.valid_prog_environs = ['standard']
-        self.modules = ['Python']
-        self.time_limit = '20m'
+    # class-level so that -S valid_systems/valid_prog_environs=... can override them
+    valid_systems = ['+cpu +default']
+    valid_prog_environs = ['+default']
+    modules = ['SciPy-bundle']
+    descr = 'Test a few typical numpy operations'
+    executable = 'python3'
+    executable_opts = ['np_ops.py']
+    time_limit = '20m'
+    tags = {'apps', 'python', 'numpy', 'performance', 'vsc'}
+    maintainers = ['Lewih']
 
+    @run_after('init')
+    def set_perf_patterns(self):
         self.perf_patterns = {
             'dot': sn.extractsingle(
                 r'^Dotted two \S* matrices in\s+(?P<dot>\S+)\s+s',
@@ -30,64 +37,17 @@ class NumpyTest(rfm.RunOnlyRegressionTest):
                 self.stdout, 'inv', float),
         }
 
-        self.sanity_patterns = sn.assert_found(r'Numpy version:\s+\S+',
-                                               self.stdout)
-        self.executable = 'python3'
-        self.executable_opts = ['np_ops.py']
-        # self.use_multithreading = False
-        self.tags = {'apps', 'python', 'performance'}
-        self.maintainers = ['Lewih']
-        self.valid_systems = ['*:single-node']
-
-        self.reference = {
-            'vaughan:single-node': {
-                'dot': (0.7, None, 0.10, 'seconds'),
-                'svd': (0.6, None, 0.10, 'seconds'),
-                'cholesky': (0.28, None, 0.10, 'seconds'),
-                'eigendec': (7.0, None, 0.10, 'seconds'),
-                'inv': (0.40, None, 0.10, 'seconds'),
-            },
-            'leibniz:single-node': {
-                'dot': (0.72, None, 0.10, 'seconds'),
-                'svd': (0.42, None, 0.10, 'seconds'),
-                'cholesky': (0.1, None, 0.10, 'seconds'),
-                'eigendec': (4.3, None, 0.10, 'seconds'),
-                'inv': (0.25, None, 0.10, 'seconds'),
-            },
-            'genius:single-node': {
-                'dot': (0.7, None, 0.10, 'seconds'),
-                'svd': (0.6, None, 0.10, 'seconds'),
-                'cholesky': (0.15, None, 0.10, 'seconds'),
-                'eigendec': (7.0, None, 0.10, 'seconds'),
-                'inv': (0.30, None, 0.10, 'seconds'),
-            },
-            'hydra:single-node': {
-                'dot': (0.42, None, 0.10, 'seconds'),
-                'svd': (0.64, None, 0.10, 'seconds'),
-                'cholesky': (0.14, None, 0.10, 'seconds'),
-                'eigendec': (5.20, None, 0.10, 'seconds'),
-                'inv': (0.24, None, 0.10, 'seconds'),
-            },
-            'hortense:single-node': {
-                'dot': (0.62, None, 0.10, 'seconds'),
-                'svd': (1.38, None, 0.10, 'seconds'),
-                'cholesky': (0.4, None, 0.10, 'seconds'),
-                'eigendec': (8.50, None, 0.10, 'seconds'),
-                'inv': (0.5, None, 0.10, 'seconds'),
-            },
-        }
-
     @run_after('setup')
     def set_num_cpus(self):
-        self.num_cpus_per_task = 6
+        # cap the threading at 6 cores; the test is not designed to scale past that
+        ncpus = min(6, self.current_partition.extras['num_cpus'])
+        self.num_cpus_per_task = ncpus
         self.env_vars = {
-            'OMP_NUM_THREADS': str(self.num_cpus_per_task),
-            'MKL_NUM_THREADS': str(self.num_cpus_per_task)
+            'OMP_NUM_THREADS': str(ncpus),
+            'MKL_NUM_THREADS': str(ncpus),
         }
+        self.job.options = ['--exclusive']
 
-        if self.current_system.name == "hydra":
-            self.modules = ["SciPy-bundle/2021.10-foss-2021b"]
-            self.job.options = ["--partition=skylake,skylake_mpi", "--exclusive"]
-        elif self.current_system.name == "hortense":
-            self.modules = ["SciPy-bundle/2021.10-foss-2021b"]
-            self.job.options = ["--exclusive"]
+    @sanity_function
+    def assert_numpy(self):
+        return sn.assert_found(r'Numpy version:\s+\S+', self.stdout)

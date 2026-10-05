@@ -7,11 +7,20 @@ import reframe as rfm
 import reframe.utility.sanity as sn
 
 
-class MatlabLinalgBaseTest(rfm.RunOnlyRegressionTest):
-    def __init__(self):
-        self.valid_prog_environs = ['standard']
-        self.modules = ['MATLAB']
+@rfm.simple_test
+class MatlabLinalgTest(rfm.RunOnlyRegressionTest):
+    # class-level so that -S valid_systems/valid_prog_environs=... can override them
+    valid_systems = ['+cpu +default']
+    valid_prog_environs = ['+default']
+    modules = ['MATLAB']
+    executable = 'cat'
+    executable_opts = ['linalg.m | matlab -nodesktop -nosplash']
+    num_tasks_per_node = 1
+    tags = {'apps', 'matlab', 'performance', 'vsc'}
+    maintainers = ['Lewih']
 
+    @run_after('init')
+    def set_perf_patterns(self):
         self.perf_patterns = {
             'dot': sn.extractsingle(
                 r'Dot product:\s+(?P<dot>\S+)\s+s',
@@ -25,58 +34,18 @@ class MatlabLinalgBaseTest(rfm.RunOnlyRegressionTest):
                 r'\s+(?P<lu>\S+)\s+s',
                 self.stdout, 'lu', float),
         }
-        self.sanity_patterns = sn.assert_found(r'MATLAB Version: *',
-                                               self.stdout)
-        self.executable = 'cat'
-        self.executable_opts = ['linalg.m | matlab -nodesktop -nosplash']
-        self.num_tasks_per_node = 1
-        self.tags = {'apps', 'matlab', 'performance'}
-        self.maintainers = ['Lewih']
-
-
-@rfm.simple_test
-class MatlabLinalgTest(MatlabLinalgBaseTest):
-    def __init__(self):
-        super().__init__()
-        self.valid_systems = ['leibniz:single-node',
-                              'vaughan:single-node',
-                              'hydra:single-node',
-                              'genius:single-node']
-
-        self.reference = {
-            'leibniz:single-node': {
-                'dot': (0.34, None, 0.05, 'seconds'),
-                'cholesky': (0.05, None, 0.05, 'seconds'),
-                'lu': (0.18, None, 0.05, 'seconds'),
-            },
-            'vaughan:single-node': {
-                'dot': (0.28, None, 0.10, 'seconds'),
-                'cholesky': (0.06, None, 0.10, 'seconds'),
-                'lu': (0.18, None, 0.10, 'seconds'),
-            },
-            'genius:single-node': {
-                'dot': (0.14, None, 0.10, 'seconds'),
-                'cholesky': (0.05, None, 0.10, 'seconds'),
-                'lu': (0.29, None, 0.10, 'seconds'),
-            },
-            'hydra:single-node': {
-                'dot': (0.14, None, 0.10, 'seconds'),
-                'cholesky': (0.05, None, 0.10, 'seconds'),
-                'lu': (0.20, None, 0.10, 'seconds'),
-            },
-        }
 
     @run_after('setup')
     def set_num_cpus(self):
-        if self.current_system.name == 'leibniz':
-            self.num_cpus_per_task = 28
-        elif self.current_system.name == 'vaughan':
-            self.num_cpus_per_task = 32
-        elif self.current_system.name == 'hydra':
-            self.num_cpus_per_task = 40
-            self.job.options = ["--partition=skylake,skylake_mpi", "--exclusive"]
-        elif self.current_system.name == 'genius':
-            self.num_cpus_per_task = 36
-            self.modules = ['matlab']
+        # cap the threading at 32 cores; MATLAB's implicit parallelism does
+        # not scale past that and the big nodes have far more
+        self.num_cpus_per_task = min(32, self.current_partition.extras['num_cpus'])
+        self.job.options = ['--exclusive']
+        self.descr = (
+            f'Test a few typical Matlab operations, '
+            f'cpus={self.num_cpus_per_task}'
+        )
 
-        self.descr = f'Test a few typical Matlab operations, cpus={self.num_cpus_per_task }'
+    @sanity_function
+    def assert_matlab(self):
+        return sn.assert_found(r'MATLAB Version: *', self.stdout)

@@ -5,9 +5,9 @@ import reframe.utility.sanity as sn
 @rfm.simple_test
 class VSCJobTest(rfm.RunOnlyRegressionTest):
     descr = "test running job"
-    valid_systems = ["*:single-node"]
-    valid_prog_environs = ["standard"]
-    time_limit = '10m'
+    valid_systems = ['+cpu +default']
+    valid_prog_environs = ['+default']
+    time_limit = '1m'
     num_tasks = 1
     num_tasks_per_node = 1
     num_cpus_per_task = 1

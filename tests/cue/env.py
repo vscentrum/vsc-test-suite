@@ -10,12 +10,13 @@ from envars_list import envars
 class VSCEnvTest(rfm.RunOnlyRegressionTest):
     descr = "test environment variable "
     envar = parameter(envars.keys())
-    valid_systems = ["*:local", "*:single-node"]
-    valid_prog_environs = ["standard"]
+    valid_systems = ['+login', '+cpu +default']
+    valid_prog_environs = ['+default']
     time_limit = '10m'
     num_tasks = 1
     num_tasks_per_node = 1
     num_cpus_per_task = 1
+    modules = ["archspec"]
     maintainers = ["smoors", "Lewih"]
     tags = {"vsc", "cue", "env"}
 
@@ -23,8 +24,8 @@ class VSCEnvTest(rfm.RunOnlyRegressionTest):
     def set_param(self):
         self.descr += self.envar
         exe = envars[self.envar]['exe']
-        # load Reframe to expose archspec in python path 
-        self.executable = "ml ReFrame; python3 -c 'import os;{}'".format('\n'.join(exe))
+        # archspec comes from the 'archspec' module loaded via self.modules
+        self.executable = "python3 -c 'import os;{}'".format('\n'.join(exe))
 
     @sanity_function
     def assert_env(self):
